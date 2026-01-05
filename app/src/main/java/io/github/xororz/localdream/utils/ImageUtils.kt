@@ -2,7 +2,10 @@ package io.github.xororz.localdream.utils
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.Toast
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -196,6 +199,83 @@ suspend fun reportImage(
                 onError("Network Error")
             }
         }
+    }
+}
+
+fun sendEmailReport(
+    context: Context,
+    bitmap: Bitmap,
+    modelName: String,
+    params: GenerationParameters
+) {
+    try {
+        // Save bitmap to temporary file for attachment
+        val timestamp = System.currentTimeMillis()
+        val fileName = "report_${timestamp}.png"
+        val contentValues = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES)
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+
+        val uri = context.contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            contentValues
+        )
+
+        uri?.let { imageUri ->
+            context.contentResolver.openOutputStream(imageUri)?.use { outputStream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 90, outputStream)
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                contentValues.clear()
+                contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
+                context.contentResolver.update(imageUri, contentValues, null, null)
+            }
+
+            // Create email body with generation details
+            val emailBody = buildString {
+                appendLine("INAPPROPRIATE CONTENT REPORT")
+                appendLine()
+                appendLine("Date: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}")
+                appendLine("Model: $modelName")
+                appendLine()
+                appendLine("Generation Parameters:")
+                appendLine("- Prompt: ${params.prompt}")
+                appendLine("- Negative Prompt: ${params.negativePrompt}")
+                appendLine("- Steps: ${params.steps}")
+                appendLine("- CFG Scale: ${params.cfg}")
+                appendLine("- Seed: ${params.seed ?: "Random"}")
+                appendLine("- Resolution: ${params.width}x${params.height}")
+                appendLine("- Runtime: ${if (params.runOnCpu) "CPU" else "NPU"}")
+                appendLine()
+                appendLine("Reason for report:")
+                appendLine("[Please describe the issue]")
+            }
+
+            // Create email intent
+            val emailIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "message/rfc822"
+                putExtra(Intent.EXTRA_EMAIL, arrayOf("info@genvision.top"))
+                putExtra(Intent.EXTRA_SUBJECT, "Inappropriate Content Report - VisiGen")
+                putExtra(Intent.EXTRA_TEXT, emailBody)
+                putExtra(Intent.EXTRA_STREAM, imageUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            val chooserIntent = Intent.createChooser(emailIntent, "Send Report via Email")
+            context.startActivity(chooserIntent)
+        }
+    } catch (e: Exception) {
+        Toast.makeText(
+            context,
+            "Failed to create email: ${e.localizedMessage}",
+            Toast.LENGTH_LONG
+        ).show()
     }
 }
 

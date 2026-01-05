@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Local Dream</string>
+    <string name="app_name">VisiGen - offline AI</string>
 
     <!-- Models -->
     <string name="anythingv5_description">Anime Image Generation</string>
@@ -249,4 +249,31 @@
     <string name="resolution">Resolution</string>
     <string name="scheduler">Scheduler</string>
     <string name="extracting">Extracting…</string>
+
+    <!-- Compliance -->
+    <string name="terms_title">Terms &amp; Conditions</string>
+    <string name="terms_accept">Accept &amp; Continue</string>
+    <string name="terms_decline">Decline</string>
+    <string name="terms_scroll_to_accept">Scroll to bottom to accept</string>
+
+    <!-- Settings -->
+    <string name="settings_about">About</string>
+    <string name="settings_legal">Legal &amp; Privacy</string>
+    <string name="settings_compliance">Compliance</string>
+    <string name="settings_app_version">App Version</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_privacy_policy_subtitle">View our privacy policy</string>
+    <string name="settings_terms">Terms of Service</string>
+    <string name="settings_terms_subtitle">Review terms and conditions</string>
+    <string name="settings_content_safety">Content Safety</string>
+    <string name="settings_content_safety_subtitle">All models are filtered to prevent harmful content</string>
+
+    <!-- Report -->
+    <string name="report_method_title">Report Inappropriate Content</string>
+    <string name="report_method_message">How would you like to report this image?</string>
+    <string name="report_via_email">Report via Email</string>
+    <string name="report_via_email_subtitle">Opens email client with details</string>
+    <string name="report_to_server">Report to Server</string>
+    <string name="report_to_server_subtitle">Sends directly to review team</string>
+    <string name="report_submitting">Submitting Report</string>
 </resources>

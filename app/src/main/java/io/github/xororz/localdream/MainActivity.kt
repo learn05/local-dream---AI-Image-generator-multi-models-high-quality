@@ -20,10 +20,13 @@ import androidx.navigation.navArgument
 import io.github.xororz.localdream.navigation.Screen
 import io.github.xororz.localdream.ui.screens.ModelListScreen
 import io.github.xororz.localdream.ui.screens.ModelRunScreen
+import io.github.xororz.localdream.ui.screens.SettingsScreen
+import io.github.xororz.localdream.ui.screens.TermsAcceptanceScreen
 import io.github.xororz.localdream.ui.screens.UpscaleScreen
 import io.github.xororz.localdream.ui.theme.LocalDreamTheme
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 
 class MainActivity : ComponentActivity() {
     private val requestStoragePermissionLauncher = registerForActivityResult(
@@ -111,6 +114,32 @@ class MainActivity : ComponentActivity() {
         checkStoragePermission()
         checkNotificationPermission()
 
+        // Check compliance status
+        val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val termsAccepted = prefs.getBoolean("compliance_terms_accepted", false)
+
+        if (!termsAccepted) {
+            setContent {
+                LocalDreamTheme {
+                    TermsAcceptanceScreen(
+                        onAccepted = {
+                            prefs.edit().apply {
+                                putBoolean("compliance_terms_accepted", true)
+                                putInt("compliance_version", 1)
+                                apply()
+                            }
+                            recreate() // Restart activity to load main app
+                        },
+                        onDeclined = {
+                            finish() // Close app immediately
+                        }
+                    )
+                }
+            }
+            return // Don't continue with normal setup
+        }
+
+        // Normal app setup
         setContent {
             LocalDreamTheme {
                 Surface(
@@ -142,6 +171,9 @@ class MainActivity : ComponentActivity() {
                         }
                         composable(Screen.Upscale.route) {
                             UpscaleScreen(navController)
+                        }
+                        composable(Screen.Settings.route) {
+                            SettingsScreen(navController)
                         }
                     }
                 }

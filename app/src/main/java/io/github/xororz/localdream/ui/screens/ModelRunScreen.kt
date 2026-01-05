@@ -67,6 +67,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
@@ -153,6 +155,7 @@ import io.github.xororz.localdream.service.ModelDownloadService
 import io.github.xororz.localdream.utils.performUpscale
 import io.github.xororz.localdream.utils.reportImage
 import io.github.xororz.localdream.utils.saveImage
+import io.github.xororz.localdream.utils.sendEmailReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -1984,17 +1987,15 @@ fun ModelRunScreen(
                                             8.dp
                                         )
                                     ) {
-                                        if (BuildConfig.FLAVOR == "filter") {
-                                            FilledTonalIconButton(
-                                                onClick = {
-                                                    showReportDialog = true
-                                                }
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Report,
-                                                    contentDescription = "report inappropriate content"
-                                                )
+                                        FilledTonalIconButton(
+                                            onClick = {
+                                                showReportDialog = true
                                             }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Report,
+                                                contentDescription = "report inappropriate content"
+                                            )
                                         }
 
                                         // Upscaler button - only show for NPU runtime and resolution <= 1024
@@ -2212,60 +2213,143 @@ fun ModelRunScreen(
                 }
             }
             if (showReportDialog && currentBitmap != null && generationParams != null) {
-                AlertDialog(
-                    onDismissRequest = { showReportDialog = false },
-                    title = { Text("Report") },
-                    text = {
-                        Column {
-//                                                Text("Report this image?")
-                            Text(
-                                "Report this image if you feel it is inappropriate. Params and image will be sent to the server for review.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showReportDialog = false
-                                coroutineScope.launch {
-                                    currentBitmap?.let { bitmap ->
-                                        reportImage(
-                                            context = context,
-                                            bitmap = bitmap,
-                                            modelName = model?.name ?: "",
-                                            params = generationParams!!,
-                                            onSuccess = {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Thanks for your report.",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            },
-                                            onError = { error ->
-                                                Toast.makeText(
-                                                    context,
-                                                    "Error: $error",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
+                var showServerReportProgress by remember { mutableStateOf(false) }
+
+                if (!showServerReportProgress) {
+                    AlertDialog(
+                        onDismissRequest = { showReportDialog = false },
+                        title = { Text(stringResource(R.string.report_method_title)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    stringResource(R.string.report_method_message),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+
+                                // Option 1: Email
+                                OutlinedCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showReportDialog = false
+                                            sendEmailReport(
+                                                context = context,
+                                                bitmap = currentBitmap!!,
+                                                modelName = model?.name ?: "",
+                                                params = generationParams!!
+                                            )
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Email,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
+                                        Column {
+                                            Text(
+                                                stringResource(R.string.report_via_email),
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                            Text(
+                                                stringResource(R.string.report_via_email_subtitle),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                 }
-                            },
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Text("Report")
+
+                                // Option 2: Server
+                                OutlinedCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showServerReportProgress = true
+                                            coroutineScope.launch {
+                                                reportImage(
+                                                    context = context,
+                                                    bitmap = currentBitmap!!,
+                                                    modelName = model?.name ?: "",
+                                                    params = generationParams!!,
+                                                    onSuccess = {
+                                                        showServerReportProgress = false
+                                                        showReportDialog = false
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Thanks for your report.",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    },
+                                                    onError = { error ->
+                                                        showServerReportProgress = false
+                                                        showReportDialog = false
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Error: $error",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.CloudUpload,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Column {
+                                            Text(
+                                                stringResource(R.string.report_to_server),
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                            Text(
+                                                stringResource(R.string.report_to_server_subtitle),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = { showReportDialog = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
                         }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showReportDialog = false }) {
-                            Text("Cancel")
-                        }
-                    }
-                )
+                    )
+                }
+
+                if (showServerReportProgress) {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text(stringResource(R.string.report_submitting)) },
+                        text = {
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        },
+                        confirmButton = {}
+                    )
+                }
             }
             if (showParametersDialog && generationParams != null) {
                 AlertDialog(
